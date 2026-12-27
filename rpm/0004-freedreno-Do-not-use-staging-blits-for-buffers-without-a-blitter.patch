@@ -1,0 +1,32 @@
+From: Michał Szczepaniak <m.szczepaniak.000@gmail.com>
+Subject: [PATCH] freedreno: Don't use staging blits for buffers without
+ ctx->blit
+
+When a buffer is busy on the GPU, a DISCARD_RANGE write goes to a staging
+buffer which is then blitted to the real one. Without a hw blitter
+(ctx->blit, e.g. a3xx) that blit ends up in u_blitter, which can't render
+to buffers here: the new contents never land and later draws read old
+vertex data.
+
+is_renderable() doesn't catch it, since the a3xx format check ignores
+PIPE_BUFFER. Skip the staging path in that case and wait for the buffer.
+
+Seen with WebRender on a330: its GPU cache is updated by drawing points
+from a vertex buffer that is rewritten every frame, so segments of
+rounded rects were drawn with sizes from an older frame.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff --git a/src/gallium/drivers/freedreno/freedreno_resource.c b/src/gallium/drivers/freedreno/freedreno_resource.c
+index 4a1dc73..683a09c 100644
+--- a/src/gallium/drivers/freedreno/freedreno_resource.c
++++ b/src/gallium/drivers/freedreno/freedreno_resource.c
+@@ -912,7 +912,7 @@ resource_transfer_map(struct pipe_context *pctx, struct pipe_resource *prsc,
+              * already had rendering flushed for all tiles.  So we can
+              * use a staging buffer to do the upload.
+              */
+-            if (is_renderable(prsc))
++            if (is_renderable(prsc) && (prsc->target != PIPE_BUFFER || ctx->blit))
+                staging_rsc = fd_alloc_staging(ctx, rsc, level, box, usage);
+             if (staging_rsc) {
+                trans->staging_prsc = &staging_rsc->b.b;

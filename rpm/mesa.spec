@@ -25,6 +25,7 @@ Source0:    %{name}-%{version}.tar.bz2
 #Patch1:     disable-avx-support.diff
 Patch0:     0001-freedreno-Only-flush-a-fence-s-batch-from-its-own-context.patch
 Patch1:     0002-freedreno-Flush-the-batch-of-a-deferred-last_fence-on-a-real-flush.patch
+Patch2:     0004-freedreno-Do-not-use-staging-blits-for-buffers-without-a-blitter.patch
 
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(wayland-client)
